@@ -3,6 +3,7 @@ export interface ItemDefinition {
   unit: string;
   threshold: number;
   alert_enabled?: boolean;
+  image?: string;
 }
 
 export type ActionType = 'receive' | 'withdraw' | 'procedure';
@@ -47,4 +48,5 @@ export interface BedSummaryItem {
   isLow: boolean;
   isBedsideActive: boolean;
   isCustom?: boolean;
+  image?: string;
 }

@@ -3,22 +3,13 @@ import { ItemDefinition, StockRecord, BedSummaryItem } from '../types';
 import { BEDSIDE_ITEMS } from '../data/defaultData';
 import {
   AlertTriangle,
-  CheckCircle,
-  Clock,
-  TrendingDown,
-  TrendingUp,
-  Package,
-  Layers,
-  Sparkles,
   BarChart2,
   Plus,
   Minus,
   User,
-  Info,
   Download,
   Calendar,
-  LayoutGrid,
-  Table as TableIcon,
+  X,
 } from 'lucide-react';
 
 interface SummaryTabProps {
@@ -43,7 +34,11 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
   onOpenAppointments,
 }) => {
   const [filterMode, setFilterMode] = useState<'all' | 'low' | 'borrowed'>('all');
-  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+  const [previewImageModal, setPreviewImageModal] = useState<{
+    src: string;
+    title: string;
+    unit?: string;
+  } | null>(null);
 
   // Helper to get active deleted record IDs
   const getDeletedRecordIdsSet = (): Set<string> => {
@@ -120,6 +115,7 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
         isLow,
         isBedsideActive,
         isCustom: false,
+        image: it.image,
       });
     });
 
@@ -350,36 +346,6 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5">
-              {/* View Mode Toggle: Card View first, then Table View */}
-              <div className="flex items-center bg-purple-50/80 p-0.5 rounded-lg border border-purple-100">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('cards')}
-                  className={`flex items-center gap-1 px-2.5 py-1 text-xs rounded-md font-semibold transition cursor-pointer ${
-                    viewMode === 'cards'
-                      ? 'bg-purple-600 text-white shadow-2xs'
-                      : 'text-purple-700 hover:bg-purple-100/60'
-                  }`}
-                  title="แสดงเป็นการ์ด (Card View)"
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                  <span>การ์ด</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('table')}
-                  className={`flex items-center gap-1 px-2.5 py-1 text-xs rounded-md font-semibold transition cursor-pointer ${
-                    viewMode === 'table'
-                      ? 'bg-purple-600 text-white shadow-2xs'
-                      : 'text-purple-700 hover:bg-purple-100/60'
-                  }`}
-                  title="แสดงเป็นตาราง (Table View)"
-                >
-                  <TableIcon className="w-3.5 h-3.5" />
-                  <span>ตาราง</span>
-                </button>
-              </div>
-
               {onOpenAppointments && (
                 <button
                   type="button"
@@ -427,8 +393,8 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
             ไปที่แท็บ "คีย์ข้อมูล" เพื่อบันทึกรับเข้าของใช้สำหรับผู้ป่วยรายนี้ได้ทันที
           </p>
         </div>
-      ) : viewMode === 'cards' ? (
-        /* CARD VIEW (First / Default) */
+      ) : (
+        /* CARD VIEW */
         <div id="summary-list" className="space-y-1.5">
           {displayedItems.map((item) => (
             <div
@@ -442,16 +408,37 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
               }`}
             >
               {/* Item Info */}
-              <div className="space-y-0.5 min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {item.isBorrowed && (
-                    <AlertTriangle className="w-3.5 h-3.5 text-rose-300 animate-pulse shrink-0" />
-                  )}
-                  {item.isLow && !item.isBorrowed && (
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  )}
+              <div className="flex items-center gap-2.5 min-w-0">
+                {item.image && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewImageModal({
+                        src: item.image!,
+                        title: item.name,
+                        unit: item.unit,
+                      })
+                    }
+                    className="relative group w-10 h-10 rounded-lg overflow-hidden border border-purple-200/80 bg-white shrink-0 cursor-zoom-in"
+                    title={`ดูรูปตัวอย่าง ${item.name}`}
+                  >
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                    />
+                  </button>
+                )}
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {item.isBorrowed && (
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-300 animate-pulse shrink-0" />
+                    )}
+                    {item.isLow && !item.isBorrowed && (
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    )}
 
-                  <span className="font-bold text-xs sm:text-sm truncate">{item.name}</span>
+                    <span className="font-bold text-xs sm:text-sm truncate">{item.name}</span>
                   <span
                     className={`text-[11px] ${
                       item.isBorrowed ? 'text-rose-200' : 'text-slate-400'
@@ -473,11 +460,12 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
                     </span>
                   )}
 
-                  {item.isLow && !item.isBorrowed && !item.isBedsideActive && (
-                    <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
-                      ใกล้หมด
-                    </span>
-                  )}
+                    {item.isLow && !item.isBorrowed && !item.isBedsideActive && (
+                      <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
+                        ใกล้หมด
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -535,162 +523,6 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
               </div>
             </div>
           ))}
-        </div>
-      ) : (
-        /* TABLE VIEW (Alternative / Toggle) */
-        <div className="bg-white rounded-2xl shadow-xs border border-purple-100 overflow-hidden">
-          <div className="sm:hidden px-3 py-1.5 bg-purple-50/70 border-b border-purple-100 text-[11px] text-purple-700 font-medium flex items-center justify-between">
-            <span>👉 เลื่อนหน้าจอแนวนอนเพื่อดูตารางแบบเต็ม</span>
-            <span className="font-bold">{displayedItems.length} รายการ</span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead>
-                <tr className="bg-gradient-to-r from-purple-50/90 via-indigo-50/50 to-purple-50/40 text-slate-700 font-bold border-b border-purple-100">
-                  <th className="py-2.5 px-3 whitespace-nowrap text-center w-12">ลำดับ</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap">รายการของใช้</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap text-center">ยอดคงเหลือ</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap text-center">เกณฑ์เตือน</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap text-center">สถานะ</th>
-                  <th className="py-2.5 px-3 whitespace-nowrap text-center">รับเข้า / เบิกออก (ด่วน)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-purple-50/80 text-slate-700">
-                {displayedItems.map((item, idx) => {
-                  const isBorrowed = item.isBorrowed;
-                  const isLow = item.isLow && !item.isBorrowed;
-                  const isBedside = item.isBedsideActive;
-
-                  return (
-                    <tr
-                      key={item.name}
-                      className={`transition-colors ${
-                        isBorrowed
-                          ? 'bg-rose-50/70 hover:bg-rose-100/70'
-                          : isLow
-                          ? 'bg-amber-50/60 hover:bg-amber-100/60'
-                          : idx % 2 === 1
-                          ? 'bg-slate-50/40 hover:bg-purple-50/50'
-                          : 'bg-white hover:bg-purple-50/50'
-                      }`}
-                    >
-                      {/* Index */}
-                      <td className="py-2.5 px-3 whitespace-nowrap text-center text-slate-400 font-medium">
-                        {idx + 1}
-                      </td>
-
-                      {/* Item Name */}
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          {isBorrowed ? (
-                            <AlertTriangle className="w-3.5 h-3.5 text-rose-600 animate-pulse shrink-0" />
-                          ) : isLow ? (
-                            <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                          ) : (
-                            <span className="w-2 h-2 rounded-full bg-purple-400 shrink-0" />
-                          )}
-                          <span className="font-bold text-slate-900 text-xs sm:text-sm">
-                            {item.name}
-                          </span>
-                          <span className="text-[11px] text-slate-400 font-normal">
-                            ({item.unit})
-                          </span>
-                          {item.isCustom && (
-                            <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-medium">
-                              กำหนดเอง
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Quantity Balance */}
-                      <td className="py-2.5 px-3 whitespace-nowrap text-center">
-                        <span
-                          className={`inline-block px-3 py-1 rounded-xl text-xs sm:text-sm font-black shadow-2xs border ${
-                            isBorrowed
-                              ? 'bg-rose-600 text-white border-rose-700 animate-pulse'
-                              : isLow
-                              ? 'bg-amber-100 text-amber-900 border-amber-300'
-                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                          }`}
-                        >
-                          {item.quantity} {item.unit}
-                        </span>
-                      </td>
-
-                      {/* Threshold */}
-                      <td className="py-2.5 px-3 whitespace-nowrap text-center text-xs text-slate-500">
-                        {item.threshold > 0 ? (
-                          <span className="bg-slate-100 px-2 py-0.5 rounded-lg font-medium text-slate-600">
-                            ≤ {item.threshold} {item.unit}
-                          </span>
-                        ) : (
-                          <span className="text-slate-300">-</span>
-                        )}
-                      </td>
-
-                      {/* Status Badge */}
-                      <td className="py-2.5 px-3 whitespace-nowrap text-center">
-                        {isBorrowed ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
-                            <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
-                            <span>ยืมแผนก</span>
-                          </span>
-                        ) : isLow ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                            <span>ใกล้หมด</span>
-                          </span>
-                        ) : isBedside ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 text-purple-800 border border-purple-200">
-                            <Clock className="w-3.5 h-3.5 text-purple-600" />
-                            <span>เปิดใช้ข้างเตียง</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>สต็อกปกติ</span>
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Quick Actions (Receive / Withdraw) */}
-                      <td className="py-2.5 px-3 whitespace-nowrap text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onQuickAction(selectedPerson, item.name, 'receive')}
-                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs flex items-center gap-1 shadow-2xs transition active:scale-95 cursor-pointer"
-                            title={`รับเข้าสต็อก +1 ${item.unit}`}
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>รับเข้า</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onQuickAction(selectedPerson, item.name, 'withdraw')}
-                            className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-xs flex items-center gap-1 shadow-2xs transition active:scale-95 cursor-pointer"
-                            title={`เบิกใช้งาน -1 ${item.unit}`}
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                            <span>เบิกใช้</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="p-2.5 bg-purple-50/40 border-t border-purple-100 flex items-center justify-between text-xs text-slate-500">
-            <span>
-              ผู้ป่วย: <strong className="text-purple-700">{selectedPerson}</strong> ({displayedItems.length} รายการของใช้)
-            </span>
-            <span className="text-[11px] text-purple-700 font-medium">ตารางสรุปยอดสต็อกเรียลไทม์</span>
-          </div>
         </div>
       )}
 
@@ -762,6 +594,47 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
               ) : (
                 <p className="text-[11px] text-slate-400">ยังไม่มีประวัติการเบิกแผ่นรองซับ</p>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Image Zoom Lightbox Modal */}
+      {previewImageModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setPreviewImageModal(null)}
+        >
+          <div
+            className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-purple-100 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-purple-100 flex items-center justify-between bg-purple-50/60">
+              <div className="min-w-0">
+                <h4 className="font-bold text-slate-900 text-sm sm:text-base truncate">
+                  {previewImageModal.title}
+                </h4>
+                {previewImageModal.unit && (
+                  <p className="text-[11px] text-slate-500">หน่วย: {previewImageModal.unit}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewImageModal(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-purple-100 transition cursor-pointer"
+                aria-label="ปิดรูปตัวอย่าง"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4 bg-slate-50 flex items-center justify-center">
+              <img
+                src={previewImageModal.src}
+                alt={previewImageModal.title}
+                className="max-h-[65vh] w-auto object-contain rounded-2xl shadow-sm bg-white border border-slate-200"
+              />
             </div>
           </div>
         </div>

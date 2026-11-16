@@ -78,8 +78,9 @@ export default function App() {
     return DEFAULT_PERSONS;
   });
 
-  // Manage modal active tab
+  // Manage modal active tab & pre-selected item for editing/adding image
   const [manageModalTab, setManageModalTab] = useState<'items' | 'patients' | 'settings'>('patients');
+  const [manageEditItemName, setManageEditItemName] = useState<string | null>(null);
 
   // Helper to filter out permanently removed items
   const isPermanentlyRemovedItem = (name?: string, recordType?: string) => {
@@ -476,6 +477,9 @@ export default function App() {
         : it
     );
     setItems(newItems);
+    if (oldName !== trimmedNew) {
+      deleteItemFromFirestore(oldName).catch(console.warn);
+    }
     saveItemsToFirestore(newItems).catch(console.warn);
 
     // If item name or unit changed, update existing transaction records to maintain stock balance
@@ -649,6 +653,7 @@ export default function App() {
         onTabChange={handleTabChange}
         onOpenManage={() => {
           setManageModalTab('patients');
+          setManageEditItemName(null);
           setIsManageModalOpen(true);
         }}
         onOpenUserModal={() => setIsLoginModalOpen(true)}
@@ -674,6 +679,12 @@ export default function App() {
               onAddRecord={handleAddRecord}
               onOpenManagePatients={() => {
                 setManageModalTab('patients');
+                setManageEditItemName(null);
+                setIsManageModalOpen(true);
+              }}
+              onOpenManageItems={(itemName?: string) => {
+                setManageModalTab('items');
+                setManageEditItemName(itemName || null);
                 setIsManageModalOpen(true);
               }}
               onOpenAppointments={() => setIsAppointmentsModalOpen(true)}
@@ -827,7 +838,11 @@ export default function App() {
         items={items}
         persons={persons}
         initialTab={manageModalTab}
-        onClose={() => setIsManageModalOpen(false)}
+        initialEditItemName={manageEditItemName}
+        onClose={() => {
+          setIsManageModalOpen(false);
+          setManageEditItemName(null);
+        }}
         onAddItem={handleAddItem}
         onDeleteItem={handleDeleteItem}
         onEditItem={handleEditItem}

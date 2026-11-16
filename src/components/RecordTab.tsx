@@ -17,6 +17,10 @@ import {
   Sparkles,
   UserPlus,
   Clock,
+  Image as ImageIcon,
+  ImagePlus,
+  ZoomIn,
+  X,
 } from 'lucide-react';
 
 interface RecordTabProps {
@@ -28,6 +32,7 @@ interface RecordTabProps {
   onSelectPerson: (person: string) => void;
   onAddRecord: (record: Omit<StockRecord, 'id'>) => void;
   onOpenManagePatients?: () => void;
+  onOpenManageItems?: (itemName?: string) => void;
   onOpenAppointments?: () => void;
 }
 
@@ -40,6 +45,7 @@ export const RecordTab: React.FC<RecordTabProps> = ({
   onSelectPerson,
   onAddRecord,
   onOpenManagePatients,
+  onOpenManageItems,
   onOpenAppointments,
 }) => {
   const [subTab, setSubTab] = useState<'stock' | 'procedure'>('stock');
@@ -128,12 +134,18 @@ export const RecordTab: React.FC<RecordTabProps> = ({
     title: string;
     badge: string;
     itemName: string;
+    itemImage?: string;
     amountText: string;
     patientName: string;
     userName: string;
     extraInfo?: string;
   }
   const [successPopup, setSuccessPopup] = useState<SuccessPopupData | null>(null);
+  const [previewImageModal, setPreviewImageModal] = useState<{
+    src: string;
+    title: string;
+    unit?: string;
+  } | null>(null);
 
   // Auto-dismiss success popup after 3 seconds if not closed manually
   useEffect(() => {
@@ -200,6 +212,7 @@ export const RecordTab: React.FC<RecordTabProps> = ({
       title: 'บันทึกเรียบร้อยแล้ว',
       badge: isReceive ? 'รับเข้าสต็อก' : 'เบิกใช้งาน',
       itemName: selectedItemName,
+      itemImage: selectedItem?.image,
       amountText: `${quantity} ${selectedItem?.unit || 'ชิ้น'}`,
       patientName: selectedPerson,
       userName: currentUser || 'ผู้ใช้ทั่วไป',
@@ -373,10 +386,23 @@ export const RecordTab: React.FC<RecordTabProps> = ({
             {/* Top decorative gradient glow */}
             <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-400 via-teal-500 to-emerald-600" />
 
-            {/* Success Icon */}
-            <div className="mx-auto w-16 h-16 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex items-center justify-center mb-3.5 shadow-sm mt-1">
-              <CheckCircle2 className="w-9 h-9 text-emerald-600 animate-pulse" />
-            </div>
+            {/* Success Icon or Item Thumbnail */}
+            {successPopup.itemImage ? (
+              <div className="mx-auto w-20 h-20 rounded-2xl border-2 border-emerald-200 overflow-hidden mb-3.5 shadow-sm mt-1 bg-white relative">
+                <img
+                  src={successPopup.itemImage}
+                  alt={successPopup.itemName}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center border-2 border-white shadow-xs">
+                  <CheckCircle2 className="w-4 h-4" />
+                </div>
+              </div>
+            ) : (
+              <div className="mx-auto w-16 h-16 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex items-center justify-center mb-3.5 shadow-sm mt-1">
+                <CheckCircle2 className="w-9 h-9 text-emerald-600 animate-pulse" />
+              </div>
+            )}
 
             {/* Popup Title */}
             <h3
@@ -617,9 +643,22 @@ export const RecordTab: React.FC<RecordTabProps> = ({
             <div className="space-y-2.5 sm:space-y-3">
               {/* Item selection */}
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1">
-                  ชื่อของใช้ <span className="text-rose-500">*</span>
-                </label>
+                <div className="flex items-center justify-between mb-1 gap-2">
+                  <label className="block text-xs sm:text-sm font-semibold text-slate-700">
+                    ชื่อของใช้ <span className="text-rose-500">*</span>
+                  </label>
+                  {onOpenManageItems && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenManageItems(selectedItem?.name)}
+                      className="text-2xs sm:text-xs text-purple-700 hover:text-purple-900 bg-purple-50/80 hover:bg-purple-100/80 px-2 py-0.5 rounded-lg border border-purple-200/60 transition font-semibold flex items-center gap-1 cursor-pointer"
+                      title="เพิ่มรายการของใช้หรือเพิ่มรูปตัวอย่าง"
+                    >
+                      <ImagePlus className="w-3 h-3 text-purple-500" />
+                      <span>{selectedItem ? (selectedItem.image ? 'แก้ไข/เปลี่ยนรูปของใช้' : 'เพิ่มรูปของใช้นี้') : 'จัดการ/เพิ่มรูปของใช้'}</span>
+                    </button>
+                  )}
+                </div>
                 <select
                   id="item-select"
                   value={selectedItemName}
@@ -629,11 +668,114 @@ export const RecordTab: React.FC<RecordTabProps> = ({
                   <option value="">-- เลือกรายการของใช้ --</option>
                   {items.map((it) => (
                     <option key={it.name} value={it.name}>
+                      {it.image ? '🖼️ ' : ''}
                       {it.name} ({it.unit})
                     </option>
                   ))}
                 </select>
               </div>
+
+              {/* Selected Item Image Preview Card */}
+              {selectedItem && (
+                selectedItem.image ? (
+                  <div
+                    id="item-image-preview-card"
+                    className="bg-gradient-to-r from-purple-50/90 via-white to-indigo-50/60 border border-purple-200/80 rounded-2xl p-2.5 sm:p-3 flex items-center gap-3 shadow-2xs"
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewImageModal({
+                          src: selectedItem.image!,
+                          title: selectedItem.name,
+                          unit: selectedItem.unit,
+                        })
+                      }
+                      className="relative group shrink-0 w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border border-purple-200 bg-white shadow-xs cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-purple-400"
+                      title="คลิกเพื่อขยายดูรูปตัวอย่าง"
+                    >
+                      <img
+                        src={selectedItem.image}
+                        alt={`ตัวอย่าง ${selectedItem.name}`}
+                        className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                      />
+                      <span className="absolute bottom-1 right-1 bg-slate-900/65 text-white p-1 rounded-md opacity-90 group-hover:opacity-100 transition">
+                        <ZoomIn className="w-3 h-3" />
+                      </span>
+                    </button>
+
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-purple-700 bg-purple-100/80 px-2 py-0.5 rounded-md">
+                          <ImageIcon className="w-3 h-3" />
+                          <span>ตัวอย่างรูปของใช้</span>
+                        </span>
+                        <span className="text-[11px] text-slate-500 font-medium">
+                          หน่วย: {selectedItem.unit}
+                        </span>
+                      </div>
+
+                      <p className="font-bold text-sm sm:text-base text-slate-900 truncate">
+                        {selectedItem.name}
+                      </p>
+
+                      {isItemAlertActive && (
+                        <p className="text-[11px] text-slate-500">
+                          เตือนเมื่อสต็อก ≤ <strong className="text-amber-700">{selectedItem.threshold}</strong> {selectedItem.unit}
+                        </p>
+                      )}
+
+                      <div className="flex items-center gap-2 pt-0.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewImageModal({
+                              src: selectedItem.image!,
+                              title: selectedItem.name,
+                              unit: selectedItem.unit,
+                            })
+                          }
+                          className="text-[11px] font-semibold text-purple-700 hover:text-purple-900 bg-white hover:bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-lg inline-flex items-center gap-1 transition cursor-pointer"
+                        >
+                          <ZoomIn className="w-3 h-3" />
+                          <span>ดูรูปใหญ่</span>
+                        </button>
+                        {onOpenManageItems && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenManageItems(selectedItem.name)}
+                            className="text-[11px] font-semibold text-slate-600 hover:text-purple-800 bg-white hover:bg-purple-50 border border-slate-200 px-2 py-0.5 rounded-lg inline-flex items-center gap-1 transition cursor-pointer"
+                          >
+                            <ImagePlus className="w-3 h-3" />
+                            <span>เปลี่ยนรูป</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-slate-50/80 border border-dashed border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-slate-500 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 text-slate-400">
+                        <ImageIcon className="w-4 h-4" />
+                      </div>
+                      <span className="truncate">
+                        ยังไม่มีรูปตัวอย่างสำหรับ <strong className="text-slate-700">{selectedItem.name}</strong>
+                      </span>
+                    </div>
+                    {onOpenManageItems && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenManageItems(selectedItem.name)}
+                        className="shrink-0 text-[11px] font-bold text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2.5 py-1 rounded-lg inline-flex items-center gap-1 transition cursor-pointer"
+                      >
+                        <ImagePlus className="w-3.5 h-3.5" />
+                        <span>+ เพิ่มรูป</span>
+                      </button>
+                    )}
+                  </div>
+                )
+              )}
 
               {/* Dynamic Live Balance Badge */}
               {selectedPerson && selectedItemName && currentItemBalance !== null && (
@@ -1536,6 +1678,47 @@ export const RecordTab: React.FC<RecordTabProps> = ({
           )}
         </div>
       </div>
+
+      {/* Image Zoom Lightbox Modal */}
+      {previewImageModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setPreviewImageModal(null)}
+        >
+          <div
+            className="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-purple-100 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-purple-100 flex items-center justify-between bg-purple-50/60">
+              <div className="min-w-0">
+                <h4 className="font-bold text-slate-900 text-sm sm:text-base truncate">
+                  {previewImageModal.title}
+                </h4>
+                {previewImageModal.unit && (
+                  <p className="text-[11px] text-slate-500">หน่วย: {previewImageModal.unit}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewImageModal(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-purple-100 transition cursor-pointer"
+                aria-label="ปิดรูปตัวอย่าง"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4 bg-slate-50 flex items-center justify-center">
+              <img
+                src={previewImageModal.src}
+                alt={previewImageModal.title}
+                className="max-h-[65vh] w-auto object-contain rounded-2xl shadow-sm bg-white border border-slate-200"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -233,7 +233,7 @@ export async function saveItemsToFirestore(items: ItemDefinition[]): Promise<voi
       // Use sanitized item name as doc ID
       const safeId = encodeURIComponent(item.name.trim());
       const docRef = doc(db, COLLECTIONS.ITEMS, safeId);
-      batch.set(docRef, JSON.parse(JSON.stringify(item)), { merge: true });
+      batch.set(docRef, JSON.parse(JSON.stringify(item)));
     });
     await batch.commit();
   } catch (err) {

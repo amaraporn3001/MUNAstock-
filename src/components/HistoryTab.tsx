@@ -5,7 +5,6 @@ import {
   Filter,
   Trash2,
   Download,
-  Calendar,
   Layers,
   FileText,
   User,
@@ -14,8 +13,6 @@ import {
   Stethoscope,
   X,
   Pencil,
-  Table as TableIcon,
-  LayoutGrid,
   Eraser,
   CheckSquare,
   AlertTriangle,
@@ -55,10 +52,9 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
   const [selectedPerson, setSelectedPerson] = useState<string>('');
   const [selectedType, setSelectedType] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [editingRecord, setEditingRecord] = useState<StockRecord | null>(null);
 
-  // Checkbox (tikbox) selection state in main table/cards
+  // Checkbox (tikbox) selection state in main table
   const [selectedRecordIds, setSelectedRecordIds] = useState<Set<string>>(new Set());
 
   // Modal states for procedure deletion
@@ -709,7 +705,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
           </div>
         </div>
 
-        {/* Search bar & view toggle */}
+        {/* Search bar & actions */}
         <div className="flex items-center gap-2 pt-0.5 flex-wrap">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
@@ -729,36 +725,6 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
-          </div>
-
-          {/* View mode toggle (Table / Cards) */}
-          <div className="flex items-center bg-purple-50/80 p-0.5 rounded-lg border border-purple-100">
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              className={`flex items-center gap-1 px-2 py-1 text-xs rounded-md font-semibold transition cursor-pointer ${
-                viewMode === 'table'
-                  ? 'bg-purple-600 text-white shadow-2xs'
-                  : 'text-purple-700 hover:bg-purple-100/60'
-              }`}
-              title="แสดงเป็นตาราง (Table View)"
-            >
-              <TableIcon className="w-3.5 h-3.5" />
-              <span>ตาราง</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('cards')}
-              className={`flex items-center gap-1 px-2 py-1 text-xs rounded-md font-semibold transition cursor-pointer ${
-                viewMode === 'cards'
-                  ? 'bg-purple-600 text-white shadow-2xs'
-                  : 'text-purple-700 hover:bg-purple-100/60'
-              }`}
-              title="แสดงเป็นการ์ด (Card View)"
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>การ์ด</span>
-            </button>
           </div>
 
           <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
@@ -830,7 +796,7 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
           <p className="text-sm font-semibold text-slate-700">ไม่พบประวัติรายการตามเงื่อนไขที่เลือก</p>
           <p className="text-xs text-slate-400">ลองเปลี่ยนช่วงวันที่ หรือเลือกประเภทรายการอื่นเพื่อดูประวัติ</p>
         </div>
-      ) : viewMode === 'table' ? (
+      ) : (
         /* TABLE VIEW */
         <div className="bg-white rounded-2xl shadow-xs border border-purple-100 overflow-hidden">
           <div className="px-3 py-1.5 bg-purple-50/70 border-b border-purple-100 text-[11px] text-purple-700 font-medium flex items-center justify-between flex-wrap gap-1">
@@ -1064,159 +1030,6 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
             <span>แสดง {filteredRecords.length} รายการ</span>
             <span className="text-[11px] text-purple-700 font-medium">ตารางประวัติเรียลไทม์</span>
           </div>
-        </div>
-      ) : (
-        /* CARDS VIEW */
-        <div className="space-y-2">
-          {filteredRecords.map((r) => {
-            const dt = new Date(r.timestamp);
-            const dateStr = dt.toLocaleDateString('th-TH', {
-              day: '2-digit',
-              month: '2-digit',
-              year: 'numeric',
-            });
-            const timeStr = dt.toLocaleTimeString('th-TH', {
-              hour: '2-digit',
-              minute: '2-digit',
-            });
-
-            let suppliesList: string[] = [];
-            if (r.record_type === 'procedure' && r.supplies_used) {
-              try {
-                const supObj = JSON.parse(r.supplies_used);
-                suppliesList = Object.entries(supObj)
-                  .filter(([_, v]) => Number(v) > 0)
-                  .map(([k, v]) => `${k} x${v}`);
-              } catch {
-                suppliesList = [];
-              }
-            }
-
-            const isProcedure = r.record_type === 'procedure';
-            const isReceive = r.action_type === 'receive';
-            const isSelected = selectedRecordIds.has(r.id);
-
-            return (
-              <div
-                key={r.id}
-                className={`bg-white rounded-2xl p-3 sm:p-3.5 border transition-all flex items-start gap-2.5 ${
-                  isSelected
-                    ? 'border-rose-400 bg-rose-50/50 shadow-xs'
-                    : isProcedure
-                    ? 'border-pink-200/80 hover:border-pink-300 shadow-2xs'
-                    : 'border-purple-100 hover:border-purple-200 shadow-2xs'
-                }`}
-              >
-                {/* Tikbox in Card */}
-                <div className="pt-0.5">
-                  <input
-                    type="checkbox"
-                    checked={isSelected}
-                    onChange={() => handleToggleSelect(r.id)}
-                    className="w-4 h-4 rounded text-pink-600 focus:ring-pink-400 cursor-pointer"
-                  />
-                </div>
-
-                <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-bold text-slate-900 text-sm">{r.person_name}</span>
-                      {isProcedure ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-pink-100 text-pink-800 border border-pink-200">
-                          <Stethoscope className="w-3 h-3 text-pink-600" />
-                          <span>หัตถการ</span>
-                        </span>
-                      ) : isReceive ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                          <ArrowDownLeft className="w-3 h-3 text-emerald-600" />
-                          <span>รับเข้า</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800 border border-rose-200">
-                          <ArrowUpRight className="w-3 h-3 text-rose-600" />
-                          <span>เบิกออก</span>
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="text-right">
-                      {isProcedure ? (
-                        <span className="font-bold text-pink-700 text-sm">
-                          {r.procedure_count || 1} ครั้ง
-                        </span>
-                      ) : (
-                        <span
-                          className={`font-bold text-sm ${
-                            isReceive ? 'text-emerald-700' : 'text-rose-700'
-                          }`}
-                        >
-                          {isReceive ? '+' : '-'}
-                          {r.quantity} {r.item_unit}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="font-semibold text-slate-800 text-xs sm:text-sm">
-                    {r.item_name}
-                  </div>
-
-                  {isProcedure && (
-                    <div className="bg-pink-50/50 p-2 rounded-xl text-xs space-y-0.5 text-slate-700 border border-pink-100/60">
-                      {r.procedure_detail && (
-                        <div>
-                          <span className="font-semibold text-pink-950">รายละเอียด:</span>{' '}
-                          {r.procedure_detail}
-                        </div>
-                      )}
-                      {r.wound_location && (
-                        <div>
-                          <span className="font-semibold text-pink-950">ตำแหน่งแผล:</span>{' '}
-                          {r.wound_location}
-                        </div>
-                      )}
-                      {suppliesList.length > 0 && (
-                        <div>
-                          <span className="font-semibold text-pink-950">อุปกรณ์ที่ใช้:</span>{' '}
-                          {suppliesList.join(', ')}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-3 text-[11px] text-slate-400 flex-wrap pt-0.5">
-                    <span className="flex items-center gap-1">
-                      <User className="w-3 h-3" />
-                      <span>{r.performed_by || 'ไม่ระบุ'}</span>
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Calendar className="w-3 h-3" />
-                      <span>{dateStr} {timeStr} น.</span>
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1 shrink-0 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setEditingRecord(r)}
-                    className="p-1.5 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition cursor-pointer"
-                    title="แก้ไขการคีย์ข้อมูลรายการนี้"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteRequest(r)}
-                    className="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition shrink-0 cursor-pointer"
-                    title="ลบรายการนี้"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
         </div>
       )}
 

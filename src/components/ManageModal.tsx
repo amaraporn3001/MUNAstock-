@@ -20,13 +20,18 @@ import {
   ChevronUp,
   ChevronDown,
   ArrowUpDown,
+  ImagePlus,
+  Image as ImageIcon,
+  ZoomIn,
 } from 'lucide-react';
+import { compressImageFile } from '../utils/imageHelper';
 
 interface ManageModalProps {
   isOpen: boolean;
   items: ItemDefinition[];
   persons?: string[];
   initialTab?: 'items' | 'patients' | 'settings';
+  initialEditItemName?: string | null;
   onClose: () => void;
   onAddItem: (item: ItemDefinition) => void;
   onDeleteItem?: (itemName: string) => void;
@@ -45,6 +50,7 @@ export const ManageModal: React.FC<ManageModalProps> = ({
   items,
   persons = [],
   initialTab = 'items',
+  initialEditItemName = null,
   onClose,
   onAddItem,
   onDeleteItem,
@@ -59,17 +65,13 @@ export const ManageModal: React.FC<ManageModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'items' | 'patients' | 'settings'>(initialTab);
 
-  useEffect(() => {
-    if (isOpen) {
-      setActiveTab(initialTab);
-    }
-  }, [isOpen, initialTab]);
-
   // New Item states
   const [newItemName, setNewItemName] = useState('');
   const [newItemUnit, setNewItemUnit] = useState('ชิ้น');
   const [newItemAlertEnabled, setNewItemAlertEnabled] = useState(true);
   const [newItemThreshold, setNewItemThreshold] = useState(1);
+  const [newItemImage, setNewItemImage] = useState<string>('');
+  const [isProcessingNewImage, setIsProcessingNewImage] = useState(false);
   const [itemError, setItemError] = useState('');
 
   // Full Editing Item state
@@ -78,7 +80,32 @@ export const ManageModal: React.FC<ManageModalProps> = ({
   const [editItemUnit, setEditItemUnit] = useState('ชิ้น');
   const [editItemAlertEnabled, setEditItemAlertEnabled] = useState(true);
   const [editItemThreshold, setEditItemThreshold] = useState(1);
+  const [editItemImage, setEditItemImage] = useState<string>('');
+  const [isProcessingEditImage, setIsProcessingEditImage] = useState(false);
   const [editItemError, setEditItemError] = useState('');
+
+  // Preview lightbox state
+  const [previewLightbox, setPreviewLightbox] = useState<{ src: string; title: string } | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab);
+      if (initialEditItemName) {
+        const target = items.find((it) => it.name === initialEditItemName);
+        if (target) {
+          setEditingItem(target);
+          setEditItemName(target.name);
+          setEditItemUnit(target.unit);
+          setEditItemAlertEnabled(target.alert_enabled !== false && target.threshold > 0);
+          setEditItemThreshold(target.threshold > 0 ? target.threshold : 1);
+          setEditItemImage(target.image || '');
+          setEditItemError('');
+        }
+      }
+    } else {
+      setPreviewLightbox(null);
+    }
+  }, [isOpen, initialTab, initialEditItemName]);
 
   // Patient states
   const [newPersonName, setNewPersonName] = useState('');
@@ -223,6 +250,38 @@ export const ManageModal: React.FC<ManageModalProps> = ({
   );
 
   // ITEM HANDLERS
+  const handleNewImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsProcessingNewImage(true);
+    setItemError('');
+    try {
+      const compressed = await compressImageFile(file, 480, 0.78);
+      setNewItemImage(compressed);
+    } catch (err) {
+      setItemError(err instanceof Error ? err.message : 'ไม่สามารถอัปโหลดรูปภาพได้');
+    } finally {
+      setIsProcessingNewImage(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleEditImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsProcessingEditImage(true);
+    setEditItemError('');
+    try {
+      const compressed = await compressImageFile(file, 480, 0.78);
+      setEditItemImage(compressed);
+    } catch (err) {
+      setEditItemError(err instanceof Error ? err.message : 'ไม่สามารถอัปโหลดรูปภาพได้');
+    } finally {
+      setIsProcessingEditImage(false);
+      e.target.value = '';
+    }
+  };
+
   const handleAddItem = (e: React.FormEvent) => {
     e.preventDefault();
     const name = newItemName.trim();
@@ -235,17 +294,23 @@ export const ManageModal: React.FC<ManageModalProps> = ({
       return;
     }
 
-    onAddItem({
+    const itemPayload: ItemDefinition = {
       name,
       unit: newItemUnit.trim() || 'ชิ้น',
       threshold: newItemAlertEnabled ? Number(newItemThreshold) || 1 : 0,
       alert_enabled: newItemAlertEnabled,
-    });
+    };
+    if (newItemImage.trim()) {
+      itemPayload.image = newItemImage.trim();
+    }
+
+    onAddItem(itemPayload);
 
     setNewItemName('');
     setNewItemUnit('ชิ้น');
     setNewItemThreshold(1);
     setNewItemAlertEnabled(true);
+    setNewItemImage('');
     setItemError('');
   };
 
@@ -263,6 +328,7 @@ export const ManageModal: React.FC<ManageModalProps> = ({
     setEditItemUnit(item.unit);
     setEditItemAlertEnabled(item.alert_enabled !== false && item.threshold > 0);
     setEditItemThreshold(item.threshold > 0 ? item.threshold : 1);
+    setEditItemImage(item.image || '');
     setEditItemError('');
   };
 
@@ -272,6 +338,7 @@ export const ManageModal: React.FC<ManageModalProps> = ({
     setEditItemUnit('ชิ้น');
     setEditItemThreshold(1);
     setEditItemAlertEnabled(true);
+    setEditItemImage('');
     setEditItemError('');
   };
 
@@ -299,6 +366,9 @@ export const ManageModal: React.FC<ManageModalProps> = ({
       threshold: editItemAlertEnabled ? Number(editItemThreshold) || 1 : 0,
       alert_enabled: editItemAlertEnabled,
     };
+    if (editItemImage.trim()) {
+      updated.image = editItemImage.trim();
+    }
 
     if (onEditItem) {
       onEditItem(editingItem.name, updated);
@@ -656,6 +726,70 @@ export const ManageModal: React.FC<ManageModalProps> = ({
                   </div>
                 </div>
 
+                {/* Image upload for new item */}
+                <div className="bg-white p-2.5 rounded-lg border border-purple-100 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-2xs font-semibold text-slate-700 flex items-center gap-1">
+                      <ImageIcon className="w-3.5 h-3.5 text-purple-600" />
+                      <span>รูปภาพตัวอย่างของใช้ (ไม่บังคับ)</span>
+                    </span>
+                    {newItemImage && (
+                      <button
+                        type="button"
+                        onClick={() => setNewItemImage('')}
+                        className="text-2xs text-rose-600 hover:text-rose-800 font-semibold flex items-center gap-0.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>ลบรูป</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    {newItemImage ? (
+                      <div className="relative group shrink-0">
+                        <img
+                          src={newItemImage}
+                          alt="ตัวอย่างรูปของใช้"
+                          onClick={() =>
+                            setPreviewLightbox({
+                              src: newItemImage,
+                              title: newItemName || 'ตัวอย่างรูปของใช้ใหม่',
+                            })
+                          }
+                          className="w-16 h-16 rounded-xl object-cover border border-purple-200 bg-white shadow-2xs cursor-zoom-in"
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-16 h-16 rounded-xl border border-dashed border-purple-200 bg-purple-50/40 flex flex-col items-center justify-center text-slate-400 shrink-0">
+                        <ImageIcon className="w-5 h-5 text-purple-300" />
+                        <span className="text-[9px] mt-0.5">ไม่มีรูป</span>
+                      </div>
+                    )}
+
+                    <div className="flex-1 space-y-1.5 min-w-0">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded-lg text-xs font-semibold transition cursor-pointer">
+                        <ImagePlus className="w-3.5 h-3.5 text-purple-600" />
+                        <span>{isProcessingNewImage ? 'กำลังย่อรูป...' : newItemImage ? 'เปลี่ยนรูปภาพ' : 'อัปโหลดรูป / ถ่ายภาพ'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={isProcessingNewImage}
+                          onChange={handleNewImageUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      <input
+                        type="url"
+                        placeholder="หรือวางลิงก์รูปภาพ (https://...)"
+                        value={newItemImage.startsWith('data:') ? '' : newItemImage}
+                        onChange={(e) => setNewItemImage(e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] focus:outline-none focus:ring-1 focus:ring-purple-400"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 {/* Notification alert toggle */}
                 <div className="bg-white p-2.5 rounded-lg border border-purple-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <label className="flex items-center gap-2 cursor-pointer text-xs">
@@ -695,7 +829,8 @@ export const ManageModal: React.FC<ManageModalProps> = ({
                 <div className="flex justify-end pt-1">
                   <button
                     type="submit"
-                    className="bg-purple-600 hover:bg-purple-700 text-white rounded-lg px-4 py-1.5 text-xs font-bold transition flex items-center gap-1 shadow-xs"
+                    disabled={isProcessingNewImage}
+                    className="bg-purple-600 hover:bg-purple-700 disabled:bg-purple-300 text-white rounded-lg px-4 py-1.5 text-xs font-bold transition flex items-center gap-1 shadow-xs cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>เพิ่มของใช้</span>
@@ -717,7 +852,7 @@ export const ManageModal: React.FC<ManageModalProps> = ({
                     <button
                       type="button"
                       onClick={cancelEditItem}
-                      className="text-slate-400 hover:text-slate-600 text-xs flex items-center gap-0.5"
+                      className="text-slate-400 hover:text-slate-600 text-xs flex items-center gap-0.5 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                       <span>ยกเลิก</span>
@@ -746,6 +881,68 @@ export const ManageModal: React.FC<ManageModalProps> = ({
                         onChange={(e) => setEditItemUnit(e.target.value)}
                         className="w-full bg-white border border-purple-300 rounded-lg px-3 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-purple-500"
                       />
+                    </div>
+                  </div>
+
+                  {/* Image upload for editing item */}
+                  <div className="bg-white/95 p-2.5 rounded-lg border border-purple-200 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-2xs font-semibold text-slate-700 flex items-center gap-1">
+                        <ImageIcon className="w-3.5 h-3.5 text-purple-600" />
+                        <span>รูปภาพตัวอย่างของใช้</span>
+                      </span>
+                      {editItemImage && (
+                        <button
+                          type="button"
+                          onClick={() => setEditItemImage('')}
+                          className="text-2xs text-rose-600 hover:text-rose-800 font-semibold flex items-center gap-0.5 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>ลบรูปภาพ</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      {editItemImage ? (
+                        <img
+                          src={editItemImage}
+                          alt={editItemName}
+                          onClick={() =>
+                            setPreviewLightbox({
+                              src: editItemImage,
+                              title: editItemName || editingItem.name,
+                            })
+                          }
+                          className="w-16 h-16 rounded-xl object-cover border border-purple-200 bg-white shadow-2xs shrink-0 cursor-zoom-in"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-xl border border-dashed border-purple-200 bg-purple-50/40 flex flex-col items-center justify-center text-slate-400 shrink-0">
+                          <ImageIcon className="w-5 h-5 text-purple-300" />
+                          <span className="text-[9px] mt-0.5">ไม่มีรูป</span>
+                        </div>
+                      )}
+
+                      <div className="flex-1 space-y-1.5 min-w-0">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer shadow-2xs">
+                          <ImagePlus className="w-3.5 h-3.5" />
+                          <span>{isProcessingEditImage ? 'กำลังย่อรูป...' : editItemImage ? 'อัปโหลดรูปใหม่' : 'เลือกรูปภาพ / ถ่ายภาพ'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={isProcessingEditImage}
+                            onChange={handleEditImageUpload}
+                            className="hidden"
+                          />
+                        </label>
+                        <input
+                          type="url"
+                          placeholder="หรือวางลิงก์รูปภาพ (https://...)"
+                          value={editItemImage.startsWith('data:') ? '' : editItemImage}
+                          onChange={(e) => setEditItemImage(e.target.value)}
+                          className="w-full bg-slate-50 border border-purple-200 rounded-lg px-2.5 py-1 text-[11px] focus:outline-none focus:ring-1 focus:ring-purple-400"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -789,13 +986,14 @@ export const ManageModal: React.FC<ManageModalProps> = ({
                     <button
                       type="button"
                       onClick={cancelEditItem}
-                      className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-medium transition"
+                      className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-medium transition cursor-pointer"
                     >
                       ยกเลิก
                     </button>
                     <button
                       type="submit"
-                      className="px-4 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-xs"
+                      disabled={isProcessingEditImage}
+                      className="px-4 py-1.5 bg-purple-700 hover:bg-purple-800 disabled:bg-purple-300 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-xs cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>บันทึกการแก้ไข</span>
@@ -808,7 +1006,7 @@ export const ManageModal: React.FC<ManageModalProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs text-slate-500 px-1">
                   <span>รายการของใช้ที่มีอยู่ ({items.length} รายการ)</span>
-                  <span>แก้ไขหรือลบรายการเดิมได้</span>
+                  <span>กดไอคอนรูป/ดินสอเพื่อเพิ่มหรือแก้ไขรูปภาพ</span>
                 </div>
 
                 <div className="space-y-1.5 max-h-[360px] overflow-y-auto pr-1">
@@ -819,37 +1017,80 @@ export const ManageModal: React.FC<ManageModalProps> = ({
                     return (
                       <div
                         key={it.name}
-                        className={`flex items-center justify-between p-2.5 rounded-xl border transition ${
+                        className={`flex items-center justify-between p-2 sm:p-2.5 rounded-xl border transition ${
                           isCurrentEditing
                             ? 'bg-purple-50 border-purple-300 ring-2 ring-purple-200'
                             : 'bg-white border-purple-100 hover:border-purple-200'
                         }`}
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Package className="w-4 h-4 text-purple-600 shrink-0" />
-                          <span className="font-semibold text-xs text-slate-800 truncate">
-                            {it.name}
-                          </span>
-                          <span className="text-2xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-normal shrink-0">
-                            หน่วย: {it.unit}
-                          </span>
-                          {isAlertOn ? (
-                            <span className="text-2xs bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded font-medium flex items-center gap-1 shrink-0">
-                              <Bell className="w-2.5 h-2.5 text-amber-600" />
-                              เตือน ≤ {it.threshold}
-                            </span>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {it.image ? (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewLightbox({ src: it.image!, title: it.name })}
+                              className="relative group w-10 h-10 rounded-lg overflow-hidden border border-purple-200 bg-white shrink-0 cursor-zoom-in"
+                              title="คลิกเพื่อดูรูปขนาดใหญ่"
+                            >
+                              <img
+                                src={it.image}
+                                alt={it.name}
+                                className="w-full h-full object-cover"
+                              />
+                              <span className="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                                <ZoomIn className="w-3.5 h-3.5 text-white" />
+                              </span>
+                            </button>
                           ) : (
-                            <span className="text-2xs bg-slate-50 text-slate-400 border border-slate-200 px-1.5 py-0.5 rounded font-normal shrink-0">
-                              ปิดเตือน
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => startEditItem(it)}
+                              className="w-10 h-10 rounded-lg border border-dashed border-purple-200 bg-purple-50/50 hover:bg-purple-100/70 flex items-center justify-center shrink-0 transition cursor-pointer"
+                              title="คลิกเพื่อเพิ่มรูปภาพของใช้"
+                            >
+                              <Package className="w-4 h-4 text-purple-400" />
+                            </button>
                           )}
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-xs text-slate-800 truncate">
+                                {it.name}
+                              </span>
+                              <span className="text-2xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-normal shrink-0">
+                                หน่วย: {it.unit}
+                              </span>
+                              {isAlertOn ? (
+                                <span className="text-2xs bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded font-medium flex items-center gap-1 shrink-0">
+                                  <Bell className="w-2.5 h-2.5 text-amber-600" />
+                                  เตือน ≤ {it.threshold}
+                                </span>
+                              ) : (
+                                <span className="text-2xs bg-slate-50 text-slate-400 border border-slate-200 px-1.5 py-0.5 rounded font-normal shrink-0">
+                                  ปิดเตือน
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
                             onClick={() => startEditItem(it)}
-                            className="p-1.5 text-slate-400 hover:text-purple-700 hover:bg-purple-50 rounded-lg transition"
+                            className={`p-1.5 rounded-lg transition cursor-pointer ${
+                              it.image
+                                ? 'text-purple-600 hover:bg-purple-50'
+                                : 'text-slate-400 hover:text-purple-700 hover:bg-purple-50'
+                            }`}
+                            title={it.image ? 'เปลี่ยนรูป / แก้ไขข้อมูล' : 'เพิ่มรูปภาพ / แก้ไขข้อมูล'}
+                          >
+                            <ImagePlus className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => startEditItem(it)}
+                            className="p-1.5 text-slate-400 hover:text-purple-700 hover:bg-purple-50 rounded-lg transition cursor-pointer"
                             title="แก้ไขข้อมูลของใช้"
                           >
                             <Pencil className="w-3.5 h-3.5" />
@@ -859,7 +1100,7 @@ export const ManageModal: React.FC<ManageModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleDeleteItem(it.name)}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                               title="ลบรายการของใช้"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -938,12 +1179,43 @@ export const ManageModal: React.FC<ManageModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-xl text-xs transition"
+            className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-xl text-xs transition cursor-pointer"
           >
             ปิดหน้าต่าง
           </button>
         </div>
       </div>
+
+      {/* Enlarged Image Preview Lightbox */}
+      {previewLightbox && (
+        <div
+          className="fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setPreviewLightbox(null)}
+        >
+          <div
+            className="bg-white rounded-2xl p-3 sm:p-4 max-w-md w-full shadow-2xl space-y-2.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <span className="font-bold text-sm text-slate-800 truncate">{previewLightbox.title}</span>
+              <button
+                type="button"
+                onClick={() => setPreviewLightbox(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="bg-slate-50 rounded-xl overflow-hidden border border-slate-100 flex items-center justify-center max-h-[65vh]">
+              <img
+                src={previewLightbox.src}
+                alt={previewLightbox.title}
+                className="max-h-[60vh] w-auto object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
