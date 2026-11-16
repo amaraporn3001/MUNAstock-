@@ -50,7 +50,7 @@ export const RecordTab: React.FC<RecordTabProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<'stock' | 'procedure'>('stock');
   const [selectedItemName, setSelectedItemName] = useState<string>('');
-  const [quantity, setQuantity] = useState<number>(1);
+  const [quantity, setQuantity] = useState<string>('');
   const [customDateTime, setCustomDateTime] = useState<string>('');
 
   // Procedure form states
@@ -180,7 +180,8 @@ export const RecordTab: React.FC<RecordTabProps> = ({
       showToast('กรุณาเลือกรายการของใช้', 'warning');
       return;
     }
-    if (!quantity || quantity <= 0) {
+    const parsedQty = Number(quantity.trim());
+    if (!quantity.trim() || !Number.isFinite(parsedQty) || parsedQty <= 0) {
       showToast('กรุณาระบุจำนวนที่ถูกต้อง (มากกว่า 0)', 'warning');
       return;
     }
@@ -191,7 +192,7 @@ export const RecordTab: React.FC<RecordTabProps> = ({
       person_name: selectedPerson,
       item_name: selectedItemName,
       item_unit: selectedItem?.unit || 'ชิ้น',
-      quantity: Number(quantity),
+      quantity: parsedQty,
       action_type: type,
       performed_by: currentUser || 'ผู้ใช้ทั่วไป',
       timestamp,
@@ -201,8 +202,8 @@ export const RecordTab: React.FC<RecordTabProps> = ({
     const isReceive = type === 'receive';
     showToast(
       isReceive
-        ? `บันทึกรับเข้า "${selectedItemName}" จำนวน ${quantity} ${selectedItem?.unit || ''} สำเร็จ`
-        : `บันทึกเบิกออก "${selectedItemName}" จำนวน ${quantity} ${selectedItem?.unit || ''} สำเร็จ`,
+        ? `บันทึกรับเข้า "${selectedItemName}" จำนวน ${parsedQty} ${selectedItem?.unit || ''} สำเร็จ`
+        : `บันทึกเบิกออก "${selectedItemName}" จำนวน ${parsedQty} ${selectedItem?.unit || ''} สำเร็จ`,
       'success'
     );
 
@@ -213,12 +214,12 @@ export const RecordTab: React.FC<RecordTabProps> = ({
       badge: isReceive ? 'รับเข้าสต็อก' : 'เบิกใช้งาน',
       itemName: selectedItemName,
       itemImage: selectedItem?.image,
-      amountText: `${quantity} ${selectedItem?.unit || 'ชิ้น'}`,
+      amountText: `${parsedQty} ${selectedItem?.unit || 'ชิ้น'}`,
       patientName: selectedPerson,
       userName: currentUser || 'ผู้ใช้ทั่วไป',
     });
 
-    setQuantity(1);
+    setQuantity('');
   };
 
   // Handle procedure save
@@ -539,35 +540,6 @@ export const RecordTab: React.FC<RecordTabProps> = ({
           )}
         </div>
 
-        {/* Quick patient selector pills bar in custom order */}
-        {persons.length > 0 && (
-          <div className="pt-2 mt-1 border-t border-purple-50 flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs">
-            <span className="text-[11px] font-semibold text-slate-400 shrink-0">
-              ผู้ป่วย:
-            </span>
-            <div className="flex items-center gap-1.5 flex-nowrap">
-              {persons.map((p) => {
-                const isSelected = selectedPerson === p;
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => onSelectPerson(p)}
-                    className={`px-3 py-1 rounded-xl text-xs font-semibold shrink-0 transition flex items-center gap-1.5 cursor-pointer ${
-                      isSelected
-                        ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-xs font-bold'
-                        : 'bg-purple-50/70 hover:bg-purple-100 text-purple-900 border border-purple-100'
-                    }`}
-                    title={`เลือกผู้ป่วย: ${p}`}
-                  >
-                    <span>{p}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         {persons.length === 0 && (
           <div className="mt-2 text-xs bg-amber-50/80 text-amber-900 border border-amber-200/60 rounded-xl p-2.5 flex items-center justify-between gap-2">
             <span>ยังไม่มีรายชื่อผู้ป่วยในระบบ สามารถกดปุ่มเพื่อเพิ่มชื่อหรือเตียงผู้ป่วยได้ทันที</span>
@@ -820,55 +792,32 @@ export const RecordTab: React.FC<RecordTabProps> = ({
                 </div>
               )}
 
-              {/* Quantity */}
+              {/* Quantity (Freetext) */}
               <div>
-                <label className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1">
+                <label
+                  htmlFor="item-qty"
+                  className="block text-xs sm:text-sm font-semibold text-slate-700 mb-1"
+                >
                   จำนวน ({selectedItem?.unit || 'ชิ้น'}) <span className="text-rose-500">*</span>
                 </label>
-                <div className="flex items-center gap-2 max-w-sm flex-wrap">
-                  <div className="flex items-center border border-purple-200/80 rounded-xl overflow-hidden bg-white shadow-2xs">
-                    <button
-                      type="button"
-                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                      className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-slate-600 hover:bg-purple-50/80 active:bg-purple-100 font-bold text-base border-r border-purple-100 transition"
-                      title="ลดจำนวน"
-                    >
-                      -
-                    </button>
-                    <input
-                      id="item-qty"
-                      type="number"
-                      min="1"
-                      value={quantity}
-                      onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                      className="w-14 sm:w-16 text-center py-1 text-base font-bold text-slate-900 focus:outline-none bg-transparent"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setQuantity((q) => q + 1)}
-                      className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-slate-600 hover:bg-purple-50/80 active:bg-purple-100 font-bold text-base border-l border-purple-100 transition"
-                      title="เพิ่มจำนวน"
-                    >
-                      +
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    {[1, 2, 5, 10].map((num) => (
-                      <button
-                        key={num}
-                        type="button"
-                        onClick={() => setQuantity(num)}
-                        className={`px-2 py-1 rounded-lg text-xs font-bold border transition min-h-[36px] min-w-[34px] active:scale-95 ${
-                          quantity === num
-                            ? 'bg-gradient-to-r from-purple-500 to-indigo-400 text-white border-purple-400 shadow-2xs'
-                            : 'bg-white text-slate-700 border-purple-100 hover:bg-purple-50 hover:border-purple-200'
-                        }`}
-                      >
-                        +{num}
-                      </button>
-                    ))}
-                  </div>
+                <div className="flex items-center gap-2 max-w-sm">
+                  <input
+                    id="item-qty"
+                    type="text"
+                    inputMode="decimal"
+                    value={quantity}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/[^0-9.]/g, '');
+                      setQuantity(val);
+                    }}
+                    placeholder={`ระบุจำนวน (${selectedItem?.unit || 'ชิ้น'})`}
+                    className="w-full border border-purple-200/80 rounded-xl px-3 py-2 text-sm sm:text-base font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 shadow-2xs"
+                  />
+                  {selectedItem?.unit && (
+                    <span className="text-sm font-semibold text-slate-500 shrink-0">
+                      {selectedItem.unit}
+                    </span>
+                  )}
                 </div>
               </div>
 
