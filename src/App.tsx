@@ -110,14 +110,21 @@ export default function App() {
     return DEFAULT_ITEMS;
   });
 
+  // Permanently deleted specific record IDs (cleared from Firestore)
+  const PERMANENTLY_DELETED_RECORD_IDS = [
+    'rec-1791479643690-ft033',
+    'rec-1794290909221-o5j3m',
+    'rec-1794812051007-hagdc',
+  ];
+
   // All Records
   const [records, setRecords] = useState<StockRecord[]>(() => {
-    let deletedSet = new Set<string>();
+    let deletedSet = new Set<string>(PERMANENTLY_DELETED_RECORD_IDS);
     try {
       const savedDel = localStorage.getItem('aging_ward_deleted_record_ids');
       if (savedDel) {
         const arr = JSON.parse(savedDel);
-        if (Array.isArray(arr)) deletedSet = new Set(arr);
+        if (Array.isArray(arr)) arr.forEach((id: string) => deletedSet.add(id));
       }
     } catch {
       // ignore
@@ -147,16 +154,17 @@ export default function App() {
 
   // Persistent tracking of confirmed deleted record IDs
   const [deletedRecordIds, setDeletedRecordIds] = useState<Set<string>>(() => {
+    const base = new Set<string>(PERMANENTLY_DELETED_RECORD_IDS);
     try {
       const saved = localStorage.getItem('aging_ward_deleted_record_ids');
       if (saved) {
         const arr = JSON.parse(saved);
-        if (Array.isArray(arr)) return new Set(arr);
+        if (Array.isArray(arr)) arr.forEach((id: string) => base.add(id));
       }
     } catch {
       // ignore
     }
-    return new Set<string>();
+    return base;
   });
 
   // Selected bed across tabs
