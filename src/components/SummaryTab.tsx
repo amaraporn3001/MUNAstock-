@@ -141,11 +141,12 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
       });
     });
 
-    // Sort items: "แพมเพิส" 1st, "แผ่นรองซับ" 2nd, followed by remaining items in catalog order
+    // Sort items: "แพมเพิส" 1st, "แผ่นเสริมซึมซับ" 2nd, "แผ่นรองซับ" 3rd, followed by remaining items in catalog order
     const getItemOrderPriority = (name: string): number => {
       const clean = name.trim();
-      if (clean === 'แพมเพิส' || clean.startsWith('แพมเพิส')) return 1;
-      if (clean === 'แผ่นรองซับ' || clean.startsWith('แผ่นรองซับ')) return 2;
+      if (clean === 'แพมเพิส' || clean.startsWith('แพมเพิส') || clean.includes('แพมเพิส')) return 1;
+      if (clean === 'แผ่นเสริมซึมซับ' || clean.startsWith('แผ่นเสริมซึมซับ') || clean.includes('แผ่นเสริมซึมซับ')) return 2;
+      if (clean === 'แผ่นรองซับ' || clean.startsWith('แผ่นรองซับ') || clean.includes('แผ่นรองซับ')) return 3;
       return 100;
     };
 
