@@ -759,7 +759,7 @@ export default function App() {
       {/* Footer */}
       <footer className="border-t border-purple-100/90 bg-white/70 backdrop-blur-xs py-2 mt-auto mb-14 sm:mb-16 text-[11px] text-slate-400">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-1">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
             <span>หอผู้ป่วยผู้สูงอายุ (Aging Ward)</span>
             <span className="text-slate-300">•</span>
             {isOnline ? (
@@ -774,7 +774,11 @@ export default function App() {
               </span>
             )}
           </div>
-          <span>ผู้ปฏิบัติงานปัจจุบัน: <strong className="text-purple-600 font-semibold">{currentUser}</strong></span>
+          <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-end">
+            <span>ผู้พัฒนาแอพพลิเคชั่น: <strong className="text-purple-700 font-semibold">อมราพร หงษ์น้อย</strong></span>
+            <span className="text-slate-300 hidden sm:inline">•</span>
+            <span>ผู้ปฏิบัติงานปัจจุบัน: <strong className="text-purple-600 font-semibold">{currentUser}</strong></span>
+          </div>
         </div>
       </footer>
 

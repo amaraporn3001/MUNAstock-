@@ -146,8 +146,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       </div>
 
       {/* Footer copyright */}
-      <div className="w-full max-w-md mx-auto pb-4 text-center text-xs text-slate-400">
-        หอผู้ป่วยผู้สูงอายุ (Aging Ward) • Mahidol University
+      <div className="w-full max-w-md mx-auto pb-4 text-center text-xs text-slate-400 space-y-1">
+        <div>หอผู้ป่วยผู้สูงอายุ (Aging Ward) • Mahidol University</div>
+        <div className="text-[11px] font-medium text-purple-600/80">
+          ผู้พัฒนาแอพพลิเคชั่น: อมราพร หงษ์น้อย
+        </div>
       </div>
     </div>
   );

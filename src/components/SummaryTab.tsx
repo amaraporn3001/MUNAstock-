@@ -10,7 +10,11 @@ import {
   Download,
   Calendar,
   X,
+  ImageDown,
+  Loader2,
+  CheckCircle2,
 } from 'lucide-react';
+import { exportPatientSummaryToPng } from '../utils/pngExportHelper';
 
 interface SummaryTabProps {
   persons: string[];
@@ -39,6 +43,8 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
     title: string;
     unit?: string;
   } | null>(null);
+  const [isExportingPng, setIsExportingPng] = useState(false);
+  const [pngMessage, setPngMessage] = useState<string | null>(null);
 
   // Helper to get active deleted record IDs
   const getDeletedRecordIdsSet = (): Set<string> => {
@@ -239,8 +245,37 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
     return summaryData.itemsList;
   }, [summaryData.itemsList, filterMode]);
 
+  const handleExportPng = async () => {
+    if (!selectedPerson || isExportingPng) return;
+    setIsExportingPng(true);
+    try {
+      const filename = await exportPatientSummaryToPng({
+        personName: selectedPerson,
+        items: displayedItems,
+        filterMode,
+        diaperAvg: summaryData.diaperAvg,
+        underpadAvg: summaryData.underpadAvg,
+      });
+      setPngMessage(`ส่งออกรูปภาพ "${filename}" สำเร็จ`);
+      setTimeout(() => setPngMessage(null), 3500);
+    } catch (err) {
+      console.error('Export PNG failed:', err);
+      setPngMessage('เกิดข้อผิดพลาดในการสร้างไฟล์ PNG');
+      setTimeout(() => setPngMessage(null), 3500);
+    } finally {
+      setIsExportingPng(false);
+    }
+  };
+
   return (
     <div className="space-y-2.5 sm:space-y-3">
+      {/* PNG Export Toast */}
+      {pngMessage && (
+        <div className="fixed top-5 right-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 text-xs sm:text-sm font-medium animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{pngMessage}</span>
+        </div>
+      )}
       {/* Top Controls: Bed selector & quick status chips */}
       <div className="bg-white/95 rounded-2xl p-3 sm:p-3.5 shadow-xs border border-purple-100 space-y-2">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
@@ -319,7 +354,7 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               {onOpenAppointments && (
                 <button
                   type="button"
@@ -332,6 +367,21 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
                   <span>ดูนัดหมาย</span>
                 </button>
               )}
+              <button
+                type="button"
+                id="btn-summary-export-png"
+                onClick={handleExportPng}
+                disabled={isExportingPng}
+                className="flex items-center gap-1 px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white rounded-lg text-xs font-semibold border border-indigo-600 transition shadow-2xs cursor-pointer active:scale-95"
+                title="บันทึกรายงานสรุปยอดผู้ป่วยรายนี้เป็นไฟล์รูปภาพ PNG"
+              >
+                {isExportingPng ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <ImageDown className="w-3.5 h-3.5" />
+                )}
+                <span>{isExportingPng ? 'กำลังสร้าง PNG...' : 'ส่งออก PNG'}</span>
+              </button>
               {onOpenExport && (
                 <button
                   type="button"
