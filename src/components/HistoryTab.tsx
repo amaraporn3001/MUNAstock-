@@ -21,9 +21,12 @@ import {
   CheckCheck,
   Clock,
   Sparkles,
+  ImageDown,
+  Loader2,
 } from 'lucide-react';
 import { EditRecordModal } from './EditRecordModal';
 import { generateHistoryCSV } from '../utils/csvExportHelper';
+import { exportProcedureSummaryToPng } from '../utils/pngExportHelper';
 
 interface HistoryTabProps {
   records: StockRecord[];
@@ -74,6 +77,9 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
   } | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isExportingProcPng, setIsExportingProcPng] = useState(false);
+  const [isProcPngPatientModalOpen, setIsProcPngPatientModalOpen] = useState(false);
+  const [pngTargetPatient, setPngTargetPatient] = useState<string>('');
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -143,20 +149,30 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
     return activeRecords.filter((r) => r.record_type === 'transaction').length;
   }, [activeRecords]);
 
-  // Procedure counts grouped by patient name
-  const proceduresCountByPatient = useMemo(() => {
+  // Procedure counts & total times grouped by patient name (across all dates)
+  const { proceduresCountByPatient, procedureTimesByPatient } = useMemo(() => {
     const counts: Record<string, number> = {};
+    const timesMap: Record<string, number> = {};
     activeRecords.forEach((r) => {
       if (r.record_type === 'procedure' && r.person_name) {
         counts[r.person_name] = (counts[r.person_name] || 0) + 1;
+        const times = Number(r.procedure_count) > 0 ? Number(r.procedure_count) : 1;
+        timesMap[r.person_name] = (timesMap[r.person_name] || 0) + times;
       }
     });
-    return counts;
+    return { proceduresCountByPatient: counts, procedureTimesByPatient: timesMap };
   }, [activeRecords]);
 
   // Patients who have at least 1 procedure
   const patientsWithProcedures = useMemo(() => {
-    return persons.filter((p) => (proceduresCountByPatient[p] || 0) > 0);
+    const ordered = persons.filter((p) => (proceduresCountByPatient[p] || 0) > 0);
+    const seen = new Set(ordered);
+    Object.keys(proceduresCountByPatient).forEach((p) => {
+      if (!seen.has(p) && proceduresCountByPatient[p] > 0) {
+        ordered.push(p);
+      }
+    });
+    return ordered;
   }, [persons, proceduresCountByPatient]);
 
   // Filter records (strictly excluding any confirmed deleted records)
@@ -389,6 +405,63 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
     document.body.removeChild(link);
   };
 
+  // Export PNG summing ALL procedure categories and supplies used for a single patient across ALL dates
+  const handleExportProcedurePng = async (explicitPatient?: string) => {
+    if (isExportingProcPng) return;
+
+    const target = (typeof explicitPatient === 'string' ? explicitPatient : selectedPerson).trim();
+    if (!target) {
+      if (patientsWithProcedures.length === 0) {
+        showToast('ยังไม่มีประวัติหัตถการของผู้ป่วยรายใดในระบบ');
+        return;
+      }
+      setPngTargetPatient(patientsWithProcedures[0] || '');
+      setIsProcPngPatientModalOpen(true);
+      return;
+    }
+
+    const patientAllProcs = activeRecords.filter(
+      (r) => r.record_type === 'procedure' && r.person_name === target
+    );
+
+    if (patientAllProcs.length === 0) {
+      showToast(`ไม่พบประวัติหัตถการของ "${target}"`);
+      return;
+    }
+
+    setIsExportingProcPng(true);
+    try {
+      await exportProcedureSummaryToPng({
+        records: patientAllProcs,
+        personName: target,
+      });
+      setIsProcPngPatientModalOpen(false);
+      showToast(`ส่งออก PNG (SUM หัตถการทั้งหมดของ "${target}" ${patientAllProcs.length} รายการ) สำเร็จ`);
+    } catch (err) {
+      console.error('Export procedure summary PNG failed:', err);
+      showToast('เกิดข้อผิดพลาดในการสร้างไฟล์ PNG');
+    } finally {
+      setIsExportingProcPng(false);
+    }
+  };
+
+  const handleTriggerProcedurePngExport = () => {
+    if (isExportingProcPng) return;
+    if (selectedPerson && currentPersonProcedureRecords.length > 0) {
+      void handleExportProcedurePng(selectedPerson);
+      return;
+    }
+    if (selectedPerson && currentPersonProcedureRecords.length === 0) {
+      showToast(`ไม่พบประวัติหัตถการของ "${selectedPerson}" กรุณาเลือกรายชื่อที่มีประวัติหัตถการ`);
+    }
+    if (patientsWithProcedures.length === 0) {
+      showToast('ยังไม่มีประวัติหัตถการของผู้ป่วยรายใดในระบบ');
+      return;
+    }
+    setPngTargetPatient(patientsWithProcedures[0] || '');
+    setIsProcPngPatientModalOpen(true);
+  };
+
   return (
     <div className="space-y-2 sm:space-y-2.5">
       {/* Toast Notification */}
@@ -478,18 +551,43 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
               </div>
             </div>
 
-            {/* Main procedure manager modal launcher */}
-            <button
-              type="button"
-              onClick={() => {
-                setPatientToDeleteProcedures(selectedPerson || patientsWithProcedures[0] || persons[0] || '');
-                setIsDeletePatientProceduresModalOpen(true);
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5 text-white" />
-              <span>เปิดหน้าต่างเลือกลบหัตถการตามชื่อผู้ป่วย</span>
-            </button>
+            {/* Banner action buttons */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                id="btn-procedure-export-png"
+                onClick={handleTriggerProcedurePngExport}
+                disabled={isExportingProcPng || totalProcedureCount === 0}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer"
+                title="ส่งออกรูปภาพ PNG สรุปยอดรวม (SUM) หัตถการ อุปกรณ์ที่ใช้ วันที่ลงข้อมูล และตำแหน่งแผล ตามรายชื่อผู้ป่วย"
+              >
+                {isExportingProcPng ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <ImageDown className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {isExportingProcPng
+                    ? 'กำลังสร้าง PNG...'
+                    : selectedPerson && currentPersonProcedureRecords.length > 0
+                    ? `ส่งออก PNG (SUM: ${selectedPerson})`
+                    : 'ส่งออก PNG (เลือกตามรายชื่อ...)'}
+                </span>
+              </button>
+
+              {/* Main procedure manager modal launcher */}
+              <button
+                type="button"
+                onClick={() => {
+                  setPatientToDeleteProcedures(selectedPerson || patientsWithProcedures[0] || persons[0] || '');
+                  setIsDeletePatientProceduresModalOpen(true);
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5 text-white" />
+                <span>เปิดหน้าต่างเลือกลบหัตถการตามชื่อผู้ป่วย</span>
+              </button>
+            </div>
           </div>
 
           {/* Quick Patient Procedure Status & Direct Actions */}
@@ -501,13 +599,28 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
                   {selectedPerson}
                 </span>
                 <span className="text-slate-500 font-medium">
-                  (มีประวัติหัตถการ {currentPersonProcedureRecords.length} รายการ)
+                  (มีประวัติหัตถการทั้งหมด {currentPersonProcedureRecords.length} รายการ)
                 </span>
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
                 {currentPersonProcedureRecords.length > 0 && (
                   <>
+                    <button
+                      type="button"
+                      onClick={() => void handleExportProcedurePng(selectedPerson)}
+                      disabled={isExportingProcPng}
+                      className="flex items-center gap-1 px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white rounded-lg text-xs font-bold shadow-2xs transition active:scale-95 cursor-pointer"
+                      title={`ส่งออก PNG (SUM หัตถการทั้งหมดของ ${selectedPerson} ทุกวัน)`}
+                    >
+                      {isExportingProcPng ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <ImageDown className="w-3.5 h-3.5" />
+                      )}
+                      <span>ส่งออก PNG (SUM ทั้งหมด {currentPersonProcedureRecords.length} รายการ)</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => {
@@ -739,6 +852,30 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
               >
                 <Eraser className="w-3.5 h-3.5 text-amber-600" />
                 <span>เคลียร์ประวัติ (ยอดยกมา)</span>
+              </button>
+            )}
+
+            {totalProcedureCount > 0 && (
+              <button
+                type="button"
+                id="btn-history-export-proc-png"
+                onClick={handleTriggerProcedurePngExport}
+                disabled={isExportingProcPng}
+                className="flex items-center gap-1 px-2.5 py-1 bg-pink-600 hover:bg-pink-700 disabled:bg-pink-300 text-white rounded-lg text-xs font-semibold border border-pink-600 transition shadow-2xs cursor-pointer active:scale-95"
+                title="ส่งออก PNG สรุปยอดรวม (SUM) ประวัติหัตถการและอุปกรณ์ทั้งหมดตามรายชื่อผู้ป่วย โดยไม่ต้องเลือกวันที่"
+              >
+                {isExportingProcPng ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <ImageDown className="w-3 h-3" />
+                )}
+                <span>
+                  {isExportingProcPng
+                    ? 'กำลังสร้าง...'
+                    : selectedPerson && currentPersonProcedureRecords.length > 0
+                    ? `ส่งออก PNG (SUM: ${selectedPerson})`
+                    : 'ส่งออก PNG (SUM ตามรายชื่อ)'}
+                </span>
               </button>
             )}
 
@@ -1391,6 +1528,132 @@ export const HistoryTab: React.FC<HistoryTabProps> = ({
                 className="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm transition shadow-sm active:scale-95 cursor-pointer"
               >
                 ยืนยันการลบถาวร
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: เลือกรายชื่อผู้ป่วยเพื่อส่งออก PNG (SUM ประวัติหัตถการทั้งหมดทุกวัน)   */}
+      {/* ========================================================================= */}
+      {isProcPngPatientModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-pink-200 overflow-hidden flex flex-col max-h-[90vh]">
+            {/* Modal Header */}
+            <div className="p-4 sm:p-5 bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 text-white flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
+                  <ImageDown className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm sm:text-base">
+                    ส่งออก PNG (SUM หัตถการตามรายชื่อ)
+                  </h3>
+                  <p className="text-[11px] text-pink-100">
+                    รวมยอด (SUM) หัตถการ อุปกรณ์ที่ใช้ พร้อมแสดงวันที่ลงข้อมูลและตำแหน่งแผลทั้งหมด
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsProcPngPatientModalOpen(false)}
+                className="p-1.5 rounded-xl hover:bg-white/20 text-white transition cursor-pointer"
+                aria-label="ปิดหน้าต่าง"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+              {patientsWithProcedures.length === 0 ? (
+                <div className="p-6 text-center bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-500">
+                  ยังไม่มีข้อมูลประวัติหัตถการของผู้ป่วยรายใดในระบบ
+                </div>
+              ) : (
+                <>
+                  {/* Dropdown + Quick Export */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-slate-700">
+                      เลือกรายชื่อผู้ป่วยที่ต้องการส่งออก:
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={pngTargetPatient}
+                        onChange={(e) => setPngTargetPatient(e.target.value)}
+                        className="flex-1 border-2 border-pink-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-pink-400"
+                      >
+                        {patientsWithProcedures.map((p) => (
+                          <option key={p} value={p}>
+                            {p} ({proceduresCountByPatient[p] || 0} รายการ • {procedureTimesByPatient[p] || 0} ครั้ง)
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={!pngTargetPatient || isExportingProcPng}
+                        onClick={() => void handleExportProcedurePng(pngTargetPatient)}
+                        className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs sm:text-sm transition shadow-sm active:scale-95 flex items-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        {isExportingProcPng ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <ImageDown className="w-4 h-4" />
+                        )}
+                        <span>ส่งออก PNG</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Direct click list */}
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-bold text-slate-500 flex items-center justify-between">
+                      <span>หรือคลิกเลือกรายชื่อด้านล่างเพื่อส่งออกทันที ({patientsWithProcedures.length} รายชื่อ)</span>
+                    </div>
+                    <div className="divide-y divide-pink-100 border border-pink-100 rounded-2xl overflow-hidden max-h-[300px] overflow-y-auto">
+                      {patientsWithProcedures.map((p) => {
+                        const recCount = proceduresCountByPatient[p] || 0;
+                        const timesCount = procedureTimesByPatient[p] || 0;
+                        return (
+                          <div
+                            key={p}
+                            className="p-2.5 sm:px-3.5 bg-white hover:bg-pink-50/60 flex items-center justify-between gap-2 transition"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-bold text-xs sm:text-sm text-slate-800 truncate">
+                                {p}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                ประวัติทั้งหมด {recCount} รายการบันทึก • รวม {timesCount} ครั้ง
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={isExportingProcPng}
+                              onClick={() => void handleExportProcedurePng(p)}
+                              className="px-3 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-700 disabled:bg-pink-300 text-white text-xs font-bold transition shadow-2xs active:scale-95 flex items-center gap-1 cursor-pointer shrink-0"
+                            >
+                              <ImageDown className="w-3.5 h-3.5" />
+                              <span>ส่งออก PNG</span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="p-3.5 bg-slate-50 border-t border-slate-100 flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsProcPngPatientModalOpen(false)}
+                className="py-2 px-4 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-white text-xs sm:text-sm transition cursor-pointer"
+              >
+                ปิดหน้าต่าง
               </button>
             </div>
           </div>
