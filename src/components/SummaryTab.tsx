@@ -62,7 +62,7 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
 
   // Calculate current balances for the selected bed
   const summaryData = useMemo(() => {
-    if (!selectedPerson) return { itemsList: [], diaperAvg: null, underpadAvg: null };
+    if (!selectedPerson) return { itemsList: [], diaperAvg: null };
 
     const deletedSet = getDeletedRecordIdsSet();
 
@@ -173,7 +173,7 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
       return a.name.localeCompare(b.name, 'th');
     });
 
-    // Average Diaper & Underpad Usage
+    // Average Diaper Usage
     const withdrawRecords = personRecords.filter((r) => r.action_type === 'withdraw');
 
     const calcAvg = (targetItem: string) => {
@@ -194,7 +194,6 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
     return {
       itemsList,
       diaperAvg: calcAvg('แพมเพิส'),
-      underpadAvg: calcAvg('แผ่นรองซับ'),
     };
   }, [selectedPerson, items, records]);
 
@@ -254,7 +253,6 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
         items: displayedItems,
         filterMode,
         diaperAvg: summaryData.diaperAvg,
-        underpadAvg: summaryData.underpadAvg,
       });
       setPngMessage(`ส่งออกรูปภาพ "${filename}" สำเร็จ`);
       setTimeout(() => setPngMessage(null), 3500);
@@ -551,7 +549,7 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
       )}
 
       {/* Average Consumption Analysis Section */}
-      {selectedPerson && (summaryData.diaperAvg || summaryData.underpadAvg) && (
+      {selectedPerson && summaryData.diaperAvg && (
         <div
           id="avg-section"
           className="bg-white rounded-xl p-3 sm:p-3.5 shadow-xs border border-purple-100 space-y-2"
@@ -563,61 +561,29 @@ export const SummaryTab: React.FC<SummaryTabProps> = ({
             </h3>
           </div>
 
-          <div id="avg-content" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div id="avg-content">
             {/* Diapers */}
             <div className="bg-purple-50/70 border border-purple-100 rounded-lg p-2.5 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-purple-900 text-xs">แพมเพิส (ผู้ใหญ่)</span>
                 <span className="text-[10px] text-purple-600 bg-white px-1.5 py-0.2 rounded-full font-medium">
-                  เบิกไปแล้ว {summaryData.diaperAvg?.totalQty || 0} ชิ้น
+                  เบิกไปแล้ว {summaryData.diaperAvg.totalQty} ชิ้น
                 </span>
               </div>
-              {summaryData.diaperAvg ? (
-                <div className="text-xs text-slate-700 space-y-0.5">
-                  <div className="flex items-baseline justify-between">
-                    <span>เฉลี่ยต่อวัน:</span>
-                    <span className="text-sm font-bold text-purple-700">
-                      {summaryData.diaperAvg.avgDay} <span className="text-[11px] font-normal">ชิ้น/วัน</span>
-                    </span>
-                  </div>
-                  <div className="flex items-baseline justify-between border-t border-purple-100/80 pt-0.5">
-                    <span>ประมาณการ 30 วัน:</span>
-                    <span className="text-xs font-bold text-purple-800">
-                      {summaryData.diaperAvg.avgMonth} ชิ้น/เดือน
-                    </span>
-                  </div>
+              <div className="text-xs text-slate-700 space-y-0.5">
+                <div className="flex items-baseline justify-between">
+                  <span>เฉลี่ยต่อวัน:</span>
+                  <span className="text-sm font-bold text-purple-700">
+                    {summaryData.diaperAvg.avgDay} <span className="text-[11px] font-normal">ชิ้น/วัน</span>
+                  </span>
                 </div>
-              ) : (
-                <p className="text-[11px] text-slate-400">ยังไม่มีประวัติการเบิกแพมเพิส</p>
-              )}
-            </div>
-
-            {/* Underpads */}
-            <div className="bg-purple-50/70 border border-purple-100 rounded-lg p-2.5 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-purple-900 text-xs">แผ่นรองซับ (Underpads)</span>
-                <span className="text-[10px] text-purple-600 bg-white px-1.5 py-0.2 rounded-full font-medium">
-                  เบิกไปแล้ว {summaryData.underpadAvg?.totalQty || 0} แผ่น
-                </span>
+                <div className="flex items-baseline justify-between border-t border-purple-100/80 pt-0.5">
+                  <span>ประมาณการ 30 วัน:</span>
+                  <span className="text-xs font-bold text-purple-800">
+                    {summaryData.diaperAvg.avgMonth} ชิ้น/เดือน
+                  </span>
+                </div>
               </div>
-              {summaryData.underpadAvg ? (
-                <div className="text-xs text-slate-700 space-y-0.5">
-                  <div className="flex items-baseline justify-between">
-                    <span>เฉลี่ยต่อวัน:</span>
-                    <span className="text-sm font-bold text-purple-700">
-                      {summaryData.underpadAvg.avgDay} <span className="text-[11px] font-normal">แผ่น/วัน</span>
-                    </span>
-                  </div>
-                  <div className="flex items-baseline justify-between border-t border-purple-100/80 pt-0.5">
-                    <span>ประมาณการ 30 วัน:</span>
-                    <span className="text-xs font-bold text-purple-800">
-                      {summaryData.underpadAvg.avgMonth} แผ่น/เดือน
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-[11px] text-slate-400">ยังไม่มีประวัติการเบิกแผ่นรองซับ</p>
-              )}
             </div>
           </div>
         </div>

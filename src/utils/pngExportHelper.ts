@@ -13,7 +13,6 @@ export interface PatientSummaryPngOptions {
   items: BedSummaryItem[];
   filterMode?: 'all' | 'low' | 'borrowed';
   diaperAvg?: AvgMetric | null;
-  underpadAvg?: AvgMetric | null;
 }
 
 function drawRoundedRect(
@@ -94,7 +93,6 @@ export async function exportPatientSummaryToPng({
   items,
   filterMode = 'all',
   diaperAvg = null,
-  underpadAvg = null,
 }: PatientSummaryPngOptions): Promise<string> {
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     try {
@@ -129,7 +127,7 @@ export async function exportPatientSummaryToPng({
     ? items.length * cardH + Math.max(0, items.length - 1) * cardGap
     : 92;
 
-  const showAvgSection = Boolean(diaperAvg || underpadAvg);
+  const showAvgSection = Boolean(diaperAvg);
   const avgSectionH = showAvgSection ? 142 : 0;
   const footerH = 44;
 
@@ -433,7 +431,7 @@ export async function exportPatientSummaryToPng({
   }
 
   // 4. Average Consumption Analysis Section (if present)
-  if (showAvgSection) {
+  if (showAvgSection && diaperAvg) {
     cursorY += 18;
     drawRoundedRect(ctx, padX, cursorY, contentWidth, avgSectionH, 16);
     ctx.fillStyle = '#ffffff';
@@ -452,68 +450,45 @@ export async function exportPatientSummaryToPng({
     ctx.lineTo(padX + contentWidth - 18, cursorY + 38);
     ctx.stroke();
 
-    const avgBoxW = (contentWidth - 36 - 14) / 2;
+    const avgBoxW = contentWidth - 36;
     const avgBoxH = 84;
     const avgBoxY = cursorY + 46;
+    const ax = padX + 18;
 
-    const avgEntries = [
-      {
-        title: 'แพมเพิส (ผู้ใหญ่)',
-        unit: 'ชิ้น',
-        metric: diaperAvg,
-        emptyText: 'ยังไม่มีประวัติการเบิกแพมเพิส',
-      },
-      {
-        title: 'แผ่นรองซับ (Underpads)',
-        unit: 'แผ่น',
-        metric: underpadAvg,
-        emptyText: 'ยังไม่มีประวัติการเบิกแผ่นรองซับ',
-      },
-    ];
+    drawRoundedRect(ctx, ax, avgBoxY, avgBoxW, avgBoxH, 12);
+    ctx.fillStyle = '#faf5ff';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#f3e8ff';
+    ctx.stroke();
 
-    avgEntries.forEach((entry, idx) => {
-      const ax = padX + 18 + idx * (avgBoxW + 14);
-      drawRoundedRect(ctx, ax, avgBoxY, avgBoxW, avgBoxH, 12);
-      ctx.fillStyle = '#faf5ff';
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = '#f3e8ff';
-      ctx.stroke();
+    ctx.fillStyle = '#581c87';
+    ctx.font = `700 13px ${fontFamily}`;
+    ctx.fillText('แพมเพิส (ผู้ใหญ่)', ax + 14, avgBoxY + 12);
 
-      ctx.fillStyle = '#581c87';
-      ctx.font = `700 13px ${fontFamily}`;
-      ctx.fillText(entry.title, ax + 14, avgBoxY + 12);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#7e22ce';
+    ctx.font = `600 11.5px ${fontFamily}`;
+    ctx.fillText(`เบิกไปแล้ว ${diaperAvg.totalQty} ชิ้น`, ax + avgBoxW - 14, avgBoxY + 13);
+    ctx.textAlign = 'left';
 
-      if (entry.metric) {
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#7e22ce';
-        ctx.font = `600 11.5px ${fontFamily}`;
-        ctx.fillText(`เบิกไปแล้ว ${entry.metric.totalQty} ${entry.unit}`, ax + avgBoxW - 14, avgBoxY + 13);
-        ctx.textAlign = 'left';
+    ctx.fillStyle = '#334155';
+    ctx.font = `500 12.5px ${fontFamily}`;
+    ctx.fillText('เฉลี่ยต่อวัน:', ax + 14, avgBoxY + 36);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#7e22ce';
+    ctx.font = `700 14px ${fontFamily}`;
+    ctx.fillText(`${diaperAvg.avgDay} ชิ้น/วัน`, ax + avgBoxW - 14, avgBoxY + 35);
+    ctx.textAlign = 'left';
 
-        ctx.fillStyle = '#334155';
-        ctx.font = `500 12.5px ${fontFamily}`;
-        ctx.fillText('เฉลี่ยต่อวัน:', ax + 14, avgBoxY + 36);
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#7e22ce';
-        ctx.font = `700 14px ${fontFamily}`;
-        ctx.fillText(`${entry.metric.avgDay} ${entry.unit}/วัน`, ax + avgBoxW - 14, avgBoxY + 35);
-        ctx.textAlign = 'left';
-
-        ctx.fillStyle = '#334155';
-        ctx.font = `500 12.5px ${fontFamily}`;
-        ctx.fillText('ประมาณการ 30 วัน:', ax + 14, avgBoxY + 58);
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#6b21a8';
-        ctx.font = `700 13px ${fontFamily}`;
-        ctx.fillText(`${entry.metric.avgMonth} ${entry.unit}/เดือน`, ax + avgBoxW - 14, avgBoxY + 58);
-        ctx.textAlign = 'left';
-      } else {
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = `500 12px ${fontFamily}`;
-        ctx.fillText(entry.emptyText, ax + 14, avgBoxY + 42);
-      }
-    });
+    ctx.fillStyle = '#334155';
+    ctx.font = `500 12.5px ${fontFamily}`;
+    ctx.fillText('ประมาณการ 30 วัน:', ax + 14, avgBoxY + 58);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#6b21a8';
+    ctx.font = `700 13px ${fontFamily}`;
+    ctx.fillText(`${diaperAvg.avgMonth} ชิ้น/เดือน`, ax + avgBoxW - 14, avgBoxY + 58);
+    ctx.textAlign = 'left';
 
     cursorY += avgSectionH;
   }
